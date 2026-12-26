@@ -12,6 +12,7 @@ const plural=(n,w)=>`${n} ${w}${n===1?"":"s"}`;
 if(!CLOUD)(mine.helps||[]).forEach(h=>h.id=h.id||uid());
 const sentHelps=()=>(mine.helps||[]).filter(h=>!CLOUD||h.user_id===user?.id);
 const ROLES={owner:["owners.html","Business owner"],student:["students.html","Student"],neighbor:["neighbors.html","Neighbor"]};
+const isPublic=b=>!!b&&(!b.status||b.status==="approved");
 const isMine=id=>(mine.businesses||[]).some(b=>b.id===id);
 const has=r=>r==="owner"?!!(mine.businesses||[]).length:!!mine.me[r];
 const myRoles=()=>Object.keys(ROLES).filter(has);
@@ -73,9 +74,11 @@ const checkUrl=o=>new URL("checkin.html?offer="+encodeURIComponent(o.id),locatio
 const offerCard=o=>{const b=biz(o.biz);return b?`<article class="offer"><div><p class="when${isLive(o)?" live":""}">${whenText(o)}</p><h3>${esc(o.title)}</h3><p>${esc(o.detail)}</p>
   <p class="small" style="margin-top:14px"><a href="business.html?id=${esc(b.id)}">${esc(b.name)}</a><br><span class="muted">${[...o.days].sort().map(d=>DAY[d]).join(", ")}</span></p></div>
   <div class="qr">${qrSvg(checkUrl(o))}<a href="checkin.html?offer=${esc(o.id)}">Check in</a></div></article>`:""};
+const publicOffers=()=>sortedOffers().filter(o=>isPublic(biz(o.biz)));
 const sortedOffers=()=>all("offers").filter(o=>biz(o.biz)).sort((a,b)=>until(a)-until(b));
 
 /* ---------- requests for help ---------- */
+const publicReqs=()=>openReqs().filter(r=>isPublic(biz(r.biz)));
 const openReqs=()=>all("requests").filter(r=>!r.done&&biz(r.biz));
 const myHelp=id=>sentHelps().find(h=>h.req===id);
 function reqRow(r){
@@ -109,7 +112,7 @@ document.addEventListener("click",ev=>{
 const page=document.body.dataset.page;
 const NAV=[["businesses","Businesses"],["offers","Offers"],["board","Community board"],["owners","For owners"],["students","For students"],["neighbors","For neighbors"]];
 const links=c=>NAV.map(([p,t])=>`<a href="${p}.html"${c&&p===page?' aria-current="page"':""}>${t}</a>`).join("");
-const joinLink=()=>{const r=myRoles(),out=CLOUD?'<a href="#" id="logout">Log out</a>':"";return r.length?`<a class="btn sm" href="${r.length>1?"join.html":ROLES[r[0]][0]}">${r.length>1?"My spaces":"My space"}</a>${out}`:user?`<a class="btn sm" href="join.html">Choose how to join</a>${out}`:`${CLOUD?'<a href="login.html">Log in</a>':""}<a class="btn sm" href="join.html">Sign up</a>`};
+const joinLink=()=>{const r=myRoles(),n=isAdmin?all("businesses").filter(b=>b.status==="pending").length:0,out=(isAdmin?`<a href="review.html">Review${n?` (${n})`:""}</a>`:"")+(CLOUD?'<a href="#" id="logout">Log out</a>':"");return r.length?`<a class="btn sm" href="${r.length>1?"join.html":ROLES[r[0]][0]}">${r.length>1?"My spaces":"My space"}</a>${out}`:user?`<a class="btn sm" href="join.html">Choose how to join</a>${out}`:`${CLOUD?'<a href="login.html">Log in</a>':""}<a class="btn sm" href="join.html">Sign up</a>`};
 document.body.insertAdjacentHTML("afterbegin",`<a class="skip" href="#main">Skip to content</a>
 ${CLOUD?"":'<div class="preview"><div class="wrap"><p>Early preview: the businesses, reviews and results here are made-up samples.</p></div></div>'}
 <header class="top"><div class="wrap"><a class="logo" href="index.html"><img src="assets/logo-light.png" width="1100" height="189" alt="vocal4local home"></a>
@@ -120,7 +123,7 @@ document.body.insertAdjacentHTML("beforeend",`<footer><div class="wrap"><div><im
 /* ---------- pages ---------- */
 const PAGES={
   index(){
-    const list=[...all("businesses").slice(0,6)];
+    const list=all("businesses").filter(isPublic).slice(0,6);
     while(list.length<6)list.push({...SEED.businesses[list.length],name:"Your shop here",item:"box",spot:true});
     const say=$("#say"),shops=$("#shops");
     shops.innerHTML=list.map((b,i)=>`<button class="shop" data-i="${i}" aria-label="${b.spot?"An open spot on the street":`Hear from ${esc(b.owner)} at ${esc(b.name)}`}">${shopSvg(b)}</button>`).join("");
@@ -133,16 +136,16 @@ const PAGES={
     let cur=list[1].spot?0:1;pick(cur);
     shops.onclick=e=>{const s=e.target.closest(".shop");if(s)pick(cur=+s.dataset.i)};
     addEventListener("resize",()=>pick(cur));
-    $("#reqs").innerHTML=openReqs().slice(0,3).map(reqRow).join("")||'<p class="empty">No requests right now. Check back soon.</p>';
-    $("#offers").innerHTML=sortedOffers().slice(0,2).map(offerCard).join("")||'<p class="muted">No offers right now. Check back soon.</p>';
+    $("#reqs").innerHTML=publicReqs().slice(0,3).map(reqRow).join("")||'<p class="empty">No requests right now. Check back soon.</p>';
+    $("#offers").innerHTML=publicOffers().slice(0,2).map(offerCard).join("")||'<p class="muted">No offers right now. Check back soon.</p>';
   },
   businesses(){
     const q=$("#q"),c=$("#cats");
     c.innerHTML=["All",...CATS].map((x,i)=>`<label><input type="radio" name="cat" value="${x}"${i?"":" checked"}><span>${x}</span></label>`).join("");
     const draw=()=>{const s=q.value.toLowerCase().trim(),cat=$("input:checked",c).value;
-      const r=all("businesses").filter(b=>(cat==="All"||b.cat===cat)&&[b.name,b.owner,b.cat,b.story,...b.products.flat()].join(" ").toLowerCase().includes(s));
+      const r=all("businesses").filter(isPublic).filter(b=>(cat==="All"||b.cat===cat)&&[b.name,b.owner,b.cat,b.story,...b.products.flat()].join(" ").toLowerCase().includes(s));
       $("#list").innerHTML=r.map(card).join("");
-      const none=$("#none");none.hidden=!!r.length;if(!all("businesses").length)none.innerHTML='No businesses yet. <a href="owners.html#signup">Be the first to add yours</a>'};
+      const none=$("#none");none.hidden=!!r.length;if(!all("businesses").some(isPublic))none.innerHTML='No businesses yet. <a href="owners.html#signup">Be the first to add yours</a>'};
     q.oninput=draw;c.onchange=draw;draw();
   },
   business(){
@@ -151,7 +154,7 @@ const PAGES={
     document.title=b.name+" | Vocal4Local";
     const posts=[...all("posts").filter(p=>p.biz===b.id),...b.posts.map(p=>({type:p[0],title:p[1]}))];
     const off=sortedOffers().filter(o=>o.biz===b.id),req=openReqs().filter(r=>r.biz===b.id);
-    m.innerHTML=`<div style="border-bottom:10px solid var(--navy)"><div class="wrap profile"><div class="txt stack"><h1>${esc(b.name)}</h1><p style="font-size:1.12rem">${esc(b.cat)}, run by ${esc(b.owner)}</p>
+    m.innerHTML=`${isPublic(b)?"":`<div class="preview"><div class="wrap"><p>${isMine(b.id)?"Only you and our reviewers can see this page until it's approved.":"This shop isn't public. You can see it because you're a reviewer."}</p></div></div>`}<div style="border-bottom:10px solid var(--navy)"><div class="wrap profile"><div class="txt stack"><h1>${esc(b.name)}</h1><p style="font-size:1.12rem">${esc(b.cat)}, run by ${esc(b.owner)}</p>
       <dl class="facts"><dt>Hours</dt><dd>${esc(b.hours||"Ask the owner")}</dd></dl>
       <div class="btns" style="margin-top:24px">${isMine(b.id)?'<a class="btn" href="owners.html">Manage this page</a>':'<a class="btn" href="#comments">Leave a comment</a>'}${req.length?'<a class="btn line" href="#help">See how to help</a>':""}</div></div>
       <div class="pic${b.photo?" photo":""}">${pic(b)}</div></div></div>
@@ -172,12 +175,12 @@ const PAGES={
     if(location.hash)$(location.hash)?.scrollIntoView();
   },
   offers(){
-    $("#live").innerHTML=sortedOffers().map(offerCard).join("")||'<p class="muted">No offers right now. Check back soon.</p>';
+    $("#live").innerHTML=publicOffers().map(offerCard).join("")||'<p class="muted">No offers right now. Check back soon.</p>';
   },
   board(){
     const c=$("#skills");
     c.innerHTML=["All",...SKILLS].map((x,i)=>`<label><input type="radio" name="skill" value="${x}"${i?"":" checked"}><span>${x}</span></label>`).join("");
-    const draw=()=>{const s=$("input:checked",c).value,r=openReqs().filter(r=>s==="All"||r.skill===s);
+    const draw=()=>{const s=$("input:checked",c).value,r=publicReqs().filter(r=>s==="All"||r.skill===s);
       $("#reqs").innerHTML=r.map(reqRow).join("")||`<p class="empty">Nobody needs ${s==="All"?"":esc(s.toLowerCase())+" "}help right now. Check back soon.</p>`};
     c.onchange=draw;draw();
     if(location.hash.startsWith('#req-')){const r=document.getElementById(location.hash.slice(1));r?.scrollIntoView({block:'center'});$('[data-help]',r||document.createElement('i'))?.click()}
@@ -209,7 +212,7 @@ const PAGES={
     if(demo){const b=SEED.businesses.find(b=>b.id==="kettle");
       m.innerHTML=`<div class="wrap page-head"><h1>Sample results for ${esc(b.name)}</h1><p>This is what owners see after running an offer. The numbers are made up.</p></div><section class="wrap" style="padding-bottom:92px">${resultsHtml(b,true)}<div class="btns" style="margin-top:44px"><a class="btn" href="owners.html#signup">Add your business</a></div></section>`;return}
     if(!has("owner")||adding){
-      m.innerHTML=landing("For business owners","You run the shop. Let the neighborhood help you tell people about it.",[["Your own page","Your story, products, hours and photos in one place."],["Posts and offers","Share news and flyers, or run a discount when it's quiet."],["Extra hands","Ask for photos, flyers, captions or advice, then choose who helps."],["Simple results","See who came in, who was new and what brought them."]],bizForm(),'Not ready? <a href="owners.html?demo=1">Look at sample results</a> first.');
+      m.innerHTML=landing("For business owners","You run the shop. Let the neighborhood help you tell people about it.",[["Your own page","Your story, products, hours and photos in one place. We check each shop before it goes public."],["Posts and offers","Share news and flyers, or run a discount when it's quiet."],["Extra hands","Ask for photos, flyers, captions or advice, then choose who helps."],["Simple results","See who came in, who was new and what brought them."]],bizForm(),'Not ready? <a href="owners.html?demo=1">Look at sample results</a> first.');
       if(CLOUD&&!user)needAccount();else wireBiz($("#sform"),null,()=>location.href="owners.html?welcome=1#post");jump();return}
     let b=biz(sessionStorage.v4lBiz);if(!b||!isMine(b.id))b=mine.businesses[0];
     const draw=()=>{
@@ -217,7 +220,7 @@ const PAGES={
       let t=location.hash.slice(1);if(!tabs.some(x=>x[0]===t))t="post";
       const reqs=(mine.requests||[]).filter(r=>r.biz===b.id),waiting=(mine.helps||[]).filter(h=>h.status==="waiting"&&reqs.some(r=>r.id===h.req&&!r.done)).length;
       m.innerHTML=`<div class="wrap page-head"><h1>${esc(b.name)}</h1><p>Your owner space. <a href="business.html?id=${esc(b.id)}">See your page the way customers do</a></p>${mine.businesses.length>1?`<div style="max-width:320px;margin-top:22px">${sel("which","which","Business",mine.businesses.map(x=>[x.id,x.name]),b.id)}</div>`:""}</div>
-      <section class="wrap" style="padding-bottom:92px"><nav class="tabs" aria-label="Owner tools">${tabs.map(([k,n])=>`<a href="#${k}"${k===t?' aria-current="true"':""}>${n}${k==="help"&&waiting?` (${waiting} new)`:""}</a>`).join("")}</nav><div id="pane"></div></section>`;
+      <section class="wrap" style="padding-bottom:92px">${reviewNotice(b)}<nav class="tabs" aria-label="Owner tools">${tabs.map(([k,n])=>`<a href="#${k}"${k===t?' aria-current="true"':""}>${n}${k==="help"&&waiting?` (${waiting} new)`:""}</a>`).join("")}</nav><div id="pane"></div></section>`;
       const w=$("#which");if(w)w.onchange=()=>{sessionStorage.v4lBiz=w.value;b=biz(w.value);draw()};
       OWNER[t](b,$("#pane"),draw);
     };
@@ -236,6 +239,11 @@ function landing(title,intro,gets,form,foot,below=""){
 const needAccount=()=>wireAuth($("#signup"),"create",()=>location.reload());
 const jump=()=>{if(location.hash==="#signup")$("#signup")?.scrollIntoView()};
 
+/* ---------- where a shop is in review ---------- */
+const reviewNotice=b=>isPublic(b)?"":b.status==="declined"
+  ?`<div class="panel stack" style="margin-bottom:36px"><h2 style="font-size:1.4rem">Your shop needs a change before it can go public</h2>${b.review_note?`<p>Our reviewer wrote: “${esc(b.review_note)}”</p>`:""}<p>Update your details in <a href="#page">Edit my page</a> and we'll look again.</p></div>`
+  :`<div class="panel stack" style="margin-bottom:36px"><h2 style="font-size:1.4rem">We're reviewing your shop</h2><p>We check that every business is real. Only you and our reviewers can see your page for now. You can add posts, offers and requests today, and they'll go public when your shop is approved.</p></div>`;
+
 /* ---------- business form (sign-up and edit) ---------- */
 function bizForm(b){
   const v=b||{};
@@ -245,15 +253,16 @@ function bizForm(b){
   ${fld("al","line","One sentence you'd say to a new customer",'maxlength="140"',v.line)}
   ${txt("apr","products","Products or services","",(v.products||[]).map(p=>p.filter(Boolean).join(", ")).join("\n"),"One per line: name, price, short description")}
   ${fld("ap","photo","Photo",'type="file" accept="image/*"',"",v.photo?"Leave empty to keep your current photo.":"Optional. We draw you a storefront if you skip it.")}
-  <div><button class="btn">${b?"Save changes":"Create my page"}</button></div><div id="smsg"></div></form>`;
+  ${CLOUD?fld("apf","proof","How can we check your business is real?",'required maxlength="300" placeholder="Website, Instagram or street address"',b?reviewInfo[b.id]?.proof:"","Only our reviewers see this."):""}
+  <div><button class="btn">${b?"Save changes":CLOUD?"Send for review":"Create my page"}</button></div><div id="smsg"></div></form>`;
 }
 function wireBiz(f,b,done){
   f.onsubmit=async e=>{e.preventDefault();const v=vals(f),msg=$("#smsg");let photo;
     try{photo=await readPhoto(v.photo)}catch{msg.innerHTML=BADPHOTO;return}
     const n=(mine.businesses||[]).length,products=v.products.split("\n").map(l=>l.split(",").map(x=>x.trim())).filter(l=>l[0]).slice(0,12).map(l=>[l[0],l[1]||"",l.slice(2).join(", ")]);
     const next={name:v.name,owner:v.owner,cat:v.cat,hours:v.hours,story:v.story,line:v.line,products};
-    if(b){if(!await patch("businesses",b,{...next,...(photo?{photo}:{})})){msg.innerHTML=FAIL;return}}
-    else{const id=uid();if(!await add("businesses",{id,...next,photo,posts:[],wall:["#5F7F86","#A9553F","#58724F","#D5AC56","#7A4F5D"][n%5],awning:"#F7F3ED",item:"box",roof:["flat","step","gable"][n%3]})){msg.innerHTML=FAIL;return}sessionStorage.v4lBiz=id}
+    if(b){if(!await patch("businesses",b,{...next,...(photo?{photo}:{})})){msg.innerHTML=FAIL;return}if(!await saveProof(b.id,v.proof)){msg.innerHTML=FAIL;return}if(b.status==="declined")b.status="pending"}
+    else{const id=uid();if(!await add("businesses",{id,...next,photo,posts:[],wall:["#5F7F86","#A9553F","#58724F","#D5AC56","#7A4F5D"][n%5],awning:"#F7F3ED",item:"box",roof:["flat","step","gable"][n%3]})){msg.innerHTML=FAIL;return}sessionStorage.v4lBiz=id;await saveProof(id,v.proof)}
     done()};
 }
 
@@ -268,7 +277,7 @@ const OWNER={
     $("#f").onsubmit=async e=>{e.preventDefault();const v=vals(e.target);let photo;
       try{photo=await readPhoto(v.photo)}catch{$("#msg").innerHTML=BADPHOTO;return}
       if(!await add("posts",{id:uid(),biz:b.id,...v,photo,date:new Date().toLocaleDateString()})){$("#msg").innerHTML=FAIL;return}
-      redraw();$("#msg").innerHTML=ok(`Posted. <a href="business.html?id=${esc(b.id)}">See it on your page</a>`)};
+      redraw();$("#msg").innerHTML=isPublic(b)?ok(`Posted. <a href="business.html?id=${esc(b.id)}">See it on your page</a>`):ok("Saved. It goes public when your shop is approved.")};
     p.onclick=async e=>{const d=e.target.closest("[data-del]");if(d&&confirm("Delete this post?")){await drop("posts",d.dataset.del)||OOPS();redraw()}};
   },
   offer(b,p,redraw){
@@ -279,7 +288,7 @@ const OWNER={
       if(!days.length){$("#msg").innerHTML=err("Pick at least one day.");return}
       if(v.end<=v.start){$("#msg").innerHTML=err("The end time needs to be after the start time.");return}
       if(!await add("offers",{...v,id:uid(),biz:b.id,days})){$("#msg").innerHTML=FAIL;return}
-      redraw();$("#msg").innerHTML=ok("Your offer is up. Print the QR code or show it at the counter.")};
+      redraw();$("#msg").innerHTML=isPublic(b)?ok("Your offer is up. Print the QR code or show it at the counter."):ok("Saved. It goes public when your shop is approved.")};
     p.onclick=async e=>{const d=e.target.closest("[data-del]");if(d&&confirm("Remove this offer? Its results will be deleted too.")){await drop("offers",d.dataset.del)||OOPS();redraw()}};
   },
   help(b,p,redraw){
@@ -288,7 +297,7 @@ const OWNER={
     p.innerHTML=two(`<form id="f"><h2>Ask for help</h2>${fld("ht","title","What do you need?",'required maxlength="80" placeholder="Photograph our new menu"')}<div class="two">${sel("hs","skill","Kind of help",SKILLS)}${fld("hti","time","How long might it take?",'required maxlength="40" placeholder="About 2 hours"')}</div>${txt("hbo","body","Tell people more",'required maxlength="500"')}<div><button class="btn">Post to the community board</button></div><div id="msg"></div></form>`,
       `<h3 style="margin-bottom:14px">Your requests</h3>${reqs.map(r=>{const hs=(mine.helps||[]).filter(h=>h.req===r.id);return `<div class="entry"><strong>${esc(r.title)}</strong> ${r.done?'<span class="tag yes">Done</span>':""}<p class="muted small" style="margin-bottom:10px">${esc(r.skill)}, ${esc(r.time)}</p>${hs.map(person).join("")||'<p>No one has offered yet.</p>'}${r.done?"":`<div class="btns"><button class="btn line sm" data-done="${r.id}">Mark as done</button></div>`}</div>`}).join("")||'<p class="muted">Nothing on the board yet. When someone offers to help, you can reply to them here.</p>'}`);
     $("#f").onsubmit=async e=>{e.preventDefault();if(!await add("requests",{id:uid(),biz:b.id,...vals(e.target)})){$("#msg").innerHTML=FAIL;return}
-      redraw();$("#msg").innerHTML=ok('Posted. <a href="board.html">See it on the community board</a>')};
+      redraw();$("#msg").innerHTML=isPublic(b)?ok('Posted. <a href="board.html">See it on the community board</a>'):ok("Saved. It goes public when your shop is approved.")};
     $$("[data-reply]",p).forEach(f=>f.onsubmit=async e=>{e.preventDefault();const h=mine.helps.find(h=>h.id===f.dataset.reply);await patch("helps",h,{status:e.submitter?.value||"accepted",reply:vals(f).reply})||OOPS();redraw()});
     p.onclick=async e=>{const d=e.target.closest("[data-done]");if(d){await patch("requests",mine.requests.find(r=>r.id===d.dataset.done),{done:true})||OOPS();redraw()}};
   },
@@ -346,14 +355,14 @@ function helperPage(role){
     wireHelper(role,()=>location.href=next?"board.html#req-"+encodeURIComponent(next):ROLES[role][0]);jump();return}
   const draw=()=>{
     const me=mine.me[role],helps=sentHelps().filter(h=>String(h.role).toLowerCase()===role),hrs=mine.hours||[],tot=+hrs.reduce((a,x)=>a+ +x.hrs,0).toFixed(2);
-    const fit=openReqs().filter(r=>!isMine(r.biz)&&!myHelp(r.id)&&me.skills.includes(r.skill));
+    const fit=publicReqs().filter(r=>!isMine(r.biz)&&!myHelp(r.id)&&me.skills.includes(r.skill));
     const today=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
     const status=(h,r)=>h.status==="accepted"?'<span class="tag yes">The owner said yes</span>':h.status==="declined"?'<span class="tag">Not this time</span>':r.done?'<span class="tag">Finished</span>':'<span class="tag">Waiting to hear back</span>';
     m.innerHTML=`<div class="wrap page-head"><h1>Hi, ${esc(me.name)}</h1><p>Your ${role} space. You picked ${esc(me.skills.join(", ").toLowerCase())}.</p><div class="btns" style="margin-top:20px"><button class="btn line sm" id="edit">Edit my details</button></div><div id="editbox" class="formwrap" style="margin-top:24px"></div></div>
     <section class="wrap" style="padding-bottom:72px"><h2 style="margin-bottom:20px">Projects you've offered to help with</h2>${helps.map(h=>{const r=all("requests").find(r=>r.id===h.req);if(!r)return"";const b=biz(r.biz);return `<div class="entry"><h3>${esc(r.title)}</h3><p style="margin:4px 0 10px"><a href="business.html?id=${esc(b.id)}">${esc(b.name)}</a></p>${status(h,r)}${h.reply?`<p style="margin-top:10px">${esc(b.owner)} wrote: “${esc(h.reply)}”</p>`:""}</div>`}).join("")||'<p class="muted">None yet. Choose “I can help” on any request to get started.</p>'}</section>
     <section class="wrap" style="padding-bottom:72px"><div class="head-row"><h2>Good fits for you</h2><a href="board.html">See the whole board</a></div><div>${fit.map(reqRow).join("")||'<p class="empty">Nothing new matches your skills right now. The whole board may have something else you\'d enjoy.</p>'}</div></section>
     ${st?`<section class="wrap cols" style="padding-bottom:92px"><div><h2 style="margin-bottom:20px">Your hours</h2>${hrs.length?`<p class="big" style="margin-bottom:16px">${plural(tot,"hour")} logged</p><div class="tablewrap"><table><thead><tr><th>Date</th><th>Business</th><th>What you did</th><th class="n">Hours</th></tr></thead><tbody>${hrs.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(biz(x.biz)?.name||"")}</td><td>${esc(x.what)}</td><td class="n">${esc(x.hrs)}</td></tr>`).join("")}</tbody></table></div><button class="btn line sm noprint" style="margin-top:20px" onclick="print()">Print my log</button>`:'<p class="muted">Nothing logged yet. Add your first session and your total will show here.</p>'}<p class="hint" style="margin-top:20px">This is your own record. It isn't official volunteer credit, so check with your school.</p></div>
-    <form id="hform" class="panel noprint"><h3>Add a session</h3>${sel("hb","biz","Business",all("businesses").map(b=>[b.id,b.name]))}<div class="two keep">${fld("hd","date","Date",'type="date" required',today)}${fld("hh","hrs","Hours",'type="number" min="0.25" max="24" step="0.25" required')}</div>${fld("hw","what","What did you do?",'required maxlength="140"')}<div><button class="btn">Add to log</button></div><div id="hmsg"></div></form></section>`:`<section class="wrap" style="padding-bottom:92px"><h2 style="margin-bottom:16px">Other ways to help</h2><p>Leave a comment for <a href="businesses.html">a business you like</a>, or visit during <a href="offers.html">a quiet-hour offer</a> and check in.</p></section>`}`;
+    <form id="hform" class="panel noprint"><h3>Add a session</h3>${sel("hb","biz","Business",all("businesses").filter(isPublic).map(b=>[b.id,b.name]))}<div class="two keep">${fld("hd","date","Date",'type="date" required',today)}${fld("hh","hrs","Hours",'type="number" min="0.25" max="24" step="0.25" required')}</div>${fld("hw","what","What did you do?",'required maxlength="140"')}<div><button class="btn">Add to log</button></div><div id="hmsg"></div></form></section>`:`<section class="wrap" style="padding-bottom:92px"><h2 style="margin-bottom:16px">Other ways to help</h2><p>Leave a comment for <a href="businesses.html">a business you like</a>, or visit during <a href="offers.html">a quiet-hour offer</a> and check in.</p></section>`}`;
     $("#edit").onclick=()=>{const x=$("#editbox");if(x.innerHTML){x.innerHTML="";return}x.innerHTML=`<div class="panel">${helperForm(role,me)}</div>`;wireHelper(role,draw);$("#sn").focus()};
     const f=$("#hform");if(f)f.onsubmit=async e=>{e.preventDefault();if(await add("hours",vals(f))){draw();$("#hmsg").innerHTML=ok("Added to your log.")}else $("#hmsg").innerHTML=FAIL};
   };

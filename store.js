@@ -3,7 +3,7 @@
 const CLOUD=!!(SUPABASE_URL&&SUPABASE_KEY);
 const KEY="vocal4local";
 let sb=null,user=null,recovering=false,saving=0,lastError="";
-let mine={me:{}},db={},helpCounts={};
+let mine={me:{}},db={},helpCounts={},isAdmin=false,reviewInfo={};
 if(!CLOUD){try{mine=JSON.parse(localStorage.getItem(KEY))||{}}catch{}mine.me=mine.me||{}}
 
 const uid=()=>{
@@ -59,6 +59,12 @@ async function saveMe(role,data){
   const old=mine.me[role];mine.me[role]=data;if(CLOUD||saveLocal())return true;mine.me[role]=old;return false;
 }
 
+async function saveProof(id,proof){
+  if(!CLOUD)return true;
+  if(!await call(()=>sb.from("review_info").upsert({biz:id,proof})))return false;
+  reviewInfo[id]={...reviewInfo[id],biz:id,proof};return true;
+}
+
 /* ---------- start-up ---------- */
 const LIB="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js";
 const LIB_CHECK="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p";
@@ -79,6 +85,9 @@ async function connect(){
   db.businesses.forEach(b=>{b.posts=[];b.products=(Array.isArray(b.products)?b.products:[]).filter(Array.isArray).map(p=>[0,1,2].map(i=>String(p[i]??"")))});
   db.posts.forEach(p=>p.date=new Date(p.created_at).toLocaleDateString());
   (counts.data||[]).forEach(c=>helpCounts[c.req]=+c.n);
+  if(user){isAdmin=(await sb.rpc("is_admin")).data===true;
+    const info=isAdmin?(await sb.rpc("review_list")).data:(await sb.from("review_info").select("*")).data;
+    (info||[]).forEach(r=>reviewInfo[r.biz]=r)}
   const me={};profiles.forEach(({role,user_id,...p})=>me[role]=p);
   mine={me,businesses:db.businesses.filter(b=>user&&b.owner_id===user.id)};
   // These lists are shared with db, so new items show up in both.
