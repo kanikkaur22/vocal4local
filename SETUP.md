@@ -14,7 +14,10 @@ Then do the same with `database/2-review.sql`, which adds the review step for ne
 Supabase's built-in email only reaches people on your own Supabase team, and only 2 emails an hour. Until you connect an email service, new users would never get their confirmation link.
 
 - **For testing:** open **Authentication**, then the sign-in providers page, then **Email**, and turn off email confirmation. People can then sign up straight away, but nobody checks that the email is really theirs.
-- **Before a real launch:** connect an email service (Supabase calls this "custom SMTP") and turn confirmation back on. "Forgot your password?" also needs this.
+- **Before a real launch:** connect an email service and turn confirmation back on. "Forgot your password?" also needs this.
+  1. **Authentication > URL Configuration:** set the Site URL to `https://kanikkaur22.github.io/vocal4local/login.html` and add the same address under Redirect URLs.
+  2. **Authentication > Emails > SMTP Settings:** turn on custom SMTP. For Gmail, use host `smtp.gmail.com`, port `465`, the full Gmail address as the username, and a Google app password (not the normal password). Never put that password in these files.
+  3. Test a password reset, then turn **Confirm email** back on.
 
 ## 4. Connect the website
 Press **Connect** at the top of your project. Copy these two values into `config.js`, between the quotes, and save:

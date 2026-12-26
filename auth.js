@@ -1,5 +1,6 @@
 /* ---------- log in, create account, reset password ---------- */
 const safeBack=u=>/^[a-z]+\.html(\?[\w=&-]*)?(#[\w-]*)?$/.test(u||"")?u:"";
+const badLink=/[#&]error(_code)?=/.test(location.hash);  // an emailed link that expired or was already used
 const loginLink=back=>`login.html?back=${encodeURIComponent(back)}`;
 const AUTH_MSG=m=>/invalid login/i.test(m)?"That email and password don't match. Check them and try again."
   :/already registered/i.test(m)?"That email already has an account. Log in instead."
@@ -25,12 +26,12 @@ function wireAuth(box,mode,done){
   const show=$("[data-showpass]",box);if(show)show.onchange=()=>{$("#aw").type=show.checked?"text":"password"};
   $("#authform").onsubmit=async e=>{e.preventDefault();if(show){show.checked=false;show.onchange()}const{email,password}=Object.fromEntries(new FormData(e.target)),msg=$("#authmsg");let r;
     saving++;
-    try{r=mode==="create"?await sb.auth.signUp({email:email.trim(),password}):mode==="forgot"?await sb.auth.resetPasswordForEmail(email.trim(),{redirectTo:new URL("login.html",location.href).href})
+    try{r=mode==="create"?await sb.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:new URL("login.html",location.href).href}}):mode==="forgot"?await sb.auth.resetPasswordForEmail(email.trim(),{redirectTo:new URL("login.html",location.href).href})
       :mode==="newpass"?await sb.auth.updateUser({password}):await sb.auth.signInWithPassword({email:email.trim(),password})}
     catch(x){r={error:{message:String(x)}}}finally{saving--}
     if(r.error){msg.innerHTML=err(AUTH_MSG(r.error.message));return}
-    if(mode==="forgot"){msg.innerHTML=ok("If that email has an account, a reset link is on its way.");return}
-    if(mode==="create"&&!r.data.session){msg.innerHTML=ok("Almost there. Open the link we just emailed you, then log in.");return}
+    if(mode==="forgot"){msg.innerHTML=ok("If that email has an account, a reset link is on its way. Check your spam folder too.");return}
+    if(mode==="create"&&!r.data.session){msg.innerHTML=ok("Almost there. Open the link we just emailed you to finish signing up. If you don't see it, check your spam folder.");return}
     done()};
 }
 PAGES.login=()=>{
@@ -40,4 +41,5 @@ PAGES.login=()=>{
   if(user&&!recovering){const r=myRoles();location.replace(safeBack(param("back"))||(r.length===1?ROLES[r[0]][0]:"join.html"));return}
   m.innerHTML='<div class="check"><h1 class="skip">Log in</h1><div class="panel" id="authbox"></div></div>';
   wireAuth($("#authbox"),recovering?"newpass":"login",()=>{recovering=false;go()});
+  if(badLink&&!recovering)$("#authmsg").innerHTML=err("That email link has expired or was already used. Try logging in. If you were resetting your password, ask for a new link.");
 };
