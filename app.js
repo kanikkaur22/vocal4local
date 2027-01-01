@@ -79,7 +79,8 @@ const sortedOffers=()=>all("offers").filter(o=>biz(o.biz)).sort((a,b)=>until(a)-
 
 /* ---------- requests for help ---------- */
 const publicReqs=()=>openReqs().filter(r=>isPublic(biz(r.biz)));
-const openReqs=()=>all("requests").filter(r=>!r.done&&biz(r.biz));
+const stageOf=r=>r.stage||(r.done?"done":"open");
+const openReqs=()=>all("requests").filter(r=>stageOf(r)==="open"&&biz(r.biz));
 const myHelp=id=>sentHelps().find(h=>h.req===id);
 function reqRow(r){
   const b=biz(r.biz);if(!b)return"";
@@ -112,7 +113,7 @@ document.addEventListener("click",ev=>{
 const page=document.body.dataset.page;
 const NAV=[["businesses","Businesses"],["offers","Offers"],["board","Community board"],["owners","For owners"],["students","For students"],["neighbors","For neighbors"]];
 const links=c=>NAV.map(([p,t])=>`<a href="${p}.html"${c&&p===page?' aria-current="page"':""}>${t}</a>`).join("");
-const joinLink=()=>{const r=myRoles(),n=isAdmin?all("businesses").filter(b=>b.status==="pending").length:0,out=(isAdmin?`<a href="review.html">Review${n?` (${n})`:""}</a>`:"")+(CLOUD?'<a href="#" id="logout">Log out</a>':"");return r.length?`<a class="btn sm" href="${r.length>1?"join.html":ROLES[r[0]][0]}">${r.length>1?"My spaces":"My space"}</a>${out}`:user?`<a class="btn sm" href="join.html">Choose how to join</a>${out}`:`${CLOUD?'<a href="login.html">Log in</a>':""}<a class="btn sm" href="join.html">Sign up</a>`};
+const joinLink=()=>{const r=myRoles(),n=isAdmin?all("businesses").filter(b=>b.status==="pending").length+all("requests").filter(r=>stageOf(r)==="review").length:0,out=(isAdmin?`<a href="review.html">Review${n?` (${n})`:""}</a>`:"")+(CLOUD?'<a href="#" id="logout">Log out</a>':"");return r.length?`<a class="btn sm" href="${r.length>1?"join.html":ROLES[r[0]][0]}">${r.length>1?"My spaces":"My space"}</a>${out}`:user?`<a class="btn sm" href="join.html">Choose how to join</a>${out}`:`${CLOUD?'<a href="login.html">Log in</a>':""}<a class="btn sm" href="join.html">Sign up</a>`};
 document.body.insertAdjacentHTML("afterbegin",`<a class="skip" href="#main">Skip to content</a>
 ${CLOUD?"":'<div class="preview"><div class="wrap"><p>Early preview: the businesses, reviews and results here are made-up samples.</p></div></div>'}
 <header class="top"><div class="wrap"><a class="logo" href="index.html"><img src="assets/logo-light.png" width="1100" height="189" alt="vocal4local home"></a>
@@ -218,9 +219,9 @@ const PAGES={
     const draw=()=>{
       const tabs=[["post","Post an update"],["offer","Offers"],["help","Get help"],["results","Results"],["page","Edit my page"]];
       let t=location.hash.slice(1);if(!tabs.some(x=>x[0]===t))t="post";
-      const reqs=(mine.requests||[]).filter(r=>r.biz===b.id),waiting=(mine.helps||[]).filter(h=>h.status==="waiting"&&reqs.some(r=>r.id===h.req&&!r.done)).length;
+      const reqs=(mine.requests||[]).filter(r=>r.biz===b.id),waiting=reqs.reduce((n,r)=>n+ownerTodo(r),0);
       m.innerHTML=`<div class="wrap page-head"><h1>${esc(b.name)}</h1><p>Your owner space. <a href="business.html?id=${esc(b.id)}">See your page the way customers do</a></p>${mine.businesses.length>1?`<div style="max-width:320px;margin-top:22px">${sel("which","which","Business",mine.businesses.map(x=>[x.id,x.name]),b.id)}</div>`:""}</div>
-      <section class="wrap" style="padding-bottom:92px">${reviewNotice(b)}<nav class="tabs" aria-label="Owner tools">${tabs.map(([k,n])=>`<a href="#${k}"${k===t?' aria-current="true"':""}>${n}${k==="help"&&waiting?` (${waiting} new)`:""}</a>`).join("")}</nav><div id="pane"></div></section>`;
+      <section class="wrap" style="padding-bottom:92px">${reviewNotice(b)}<nav class="tabs" aria-label="Owner tools">${tabs.map(([k,n])=>`<a href="#${k}"${k===t?' aria-current="true"':""}>${n}${k==="help"&&waiting?` (${waiting} to do)`:""}</a>`).join("")}</nav><div id="pane"></div></section>`;
       const w=$("#which");if(w)w.onchange=()=>{sessionStorage.v4lBiz=w.value;b=biz(w.value);draw()};
       OWNER[t](b,$("#pane"),draw);
     };
@@ -242,7 +243,7 @@ const jump=()=>{if(location.hash==="#signup")$("#signup")?.scrollIntoView()};
 /* ---------- where a shop is in review ---------- */
 const reviewNotice=b=>isPublic(b)?"":b.status==="declined"
   ?`<div class="panel stack" style="margin-bottom:36px"><h2 style="font-size:1.4rem">Your shop needs a change before it can go public</h2>${b.review_note?`<p>Our reviewer wrote: “${esc(b.review_note)}”</p>`:""}<p>Update your details in <a href="#page">Edit my page</a> and we'll look again.</p></div>`
-  :`<div class="panel stack" style="margin-bottom:36px"><h2 style="font-size:1.4rem">We're reviewing your shop</h2><p>We check that every business is real. Only you and our reviewers can see your page for now. You can add posts, offers and requests today, and they'll go public when your shop is approved.</p></div>`;
+  :`<div class="panel stack" style="margin-bottom:36px"><h2 style="font-size:1.4rem">We're reviewing your shop</h2><p>We check that every business is real. Only you and our reviewers can see your page for now. You can add posts, offers and requests today. They stay hidden until your shop is approved.</p></div>`;
 
 /* ---------- business form (sign-up and edit) ---------- */
 function bizForm(b){
@@ -293,13 +294,11 @@ const OWNER={
   },
   help(b,p,redraw){
     const reqs=(mine.requests||[]).filter(r=>r.biz===b.id);
-    const person=h=>`<div class="comment"><p><strong>${esc(h.name)}</strong>, ${esc(String(h.role).toLowerCase())}${h.skills?.length?`<br><span class="muted small">${esc(h.skills.join(", "))}</span>`:""}</p>${h.note?`<p>${esc(h.note)}</p>`:""}${h.status==="accepted"?`<p style="margin-top:8px"><span class="tag yes">You said yes</span></p>${h.reply?`<p class="muted">You wrote: ${esc(h.reply)}</p>`:""}`:h.status==="declined"?'<p style="margin-top:8px"><span class="tag">You said no thanks</span></p>':`<form data-reply="${h.id}">${fld("y"+h.id,"reply","Your reply",'required maxlength="300" placeholder="Come by Tuesday at 3 and we can talk"')}<div class="btns"><button class="btn sm" value="accepted">Say yes</button><button class="btn line sm" value="declined" formnovalidate>No thanks</button></div></form>`}</div>`;
-    p.innerHTML=two(`<form id="f"><h2>Ask for help</h2>${fld("ht","title","What do you need?",'required maxlength="80" placeholder="Photograph our new menu"')}<div class="two">${sel("hs","skill","Kind of help",SKILLS)}${fld("hti","time","How long might it take?",'required maxlength="40" placeholder="About 2 hours"')}</div>${txt("hbo","body","Tell people more",'required maxlength="500"')}<div><button class="btn">Post to the community board</button></div><div id="msg"></div></form>`,
-      `<h3 style="margin-bottom:14px">Your requests</h3>${reqs.map(r=>{const hs=(mine.helps||[]).filter(h=>h.req===r.id);return `<div class="entry"><strong>${esc(r.title)}</strong> ${r.done?'<span class="tag yes">Done</span>':""}<p class="muted small" style="margin-bottom:10px">${esc(r.skill)}, ${esc(r.time)}</p>${hs.map(person).join("")||'<p>No one has offered yet.</p>'}${r.done?"":`<div class="btns"><button class="btn line sm" data-done="${r.id}">Mark as done</button></div>`}</div>`}).join("")||'<p class="muted">Nothing on the board yet. When someone offers to help, you can reply to them here.</p>'}`);
-    $("#f").onsubmit=async e=>{e.preventDefault();if(!await add("requests",{id:uid(),biz:b.id,...vals(e.target)})){$("#msg").innerHTML=FAIL;return}
-      redraw();$("#msg").innerHTML=isPublic(b)?ok('Posted. <a href="board.html">See it on the community board</a>'):ok("Saved. It goes public when your shop is approved.")};
-    $$("[data-reply]",p).forEach(f=>f.onsubmit=async e=>{e.preventDefault();const h=mine.helps.find(h=>h.id===f.dataset.reply);await patch("helps",h,{status:e.submitter?.value||"accepted",reply:vals(f).reply})||OOPS();redraw()});
-    p.onclick=async e=>{const d=e.target.closest("[data-done]");if(d){await patch("requests",mine.requests.find(r=>r.id===d.dataset.done),{done:true})||OOPS();redraw()}};
+    p.innerHTML=two(`<form id="f"><h2>Ask for help</h2><p>Our team checks each request first. Then students and neighbors can offer to help.</p>${askFields("")}<div><button class="btn">Send request</button></div><div id="msg"></div></form>`,
+      `<h2 style="font-size:1.4rem;margin-bottom:14px">Your projects</h2>${[...reqs].sort((x,y)=>!!ownerTodo(y)-!!ownerTodo(x)).map(ownerProject).join("")||'<p class="muted">Nothing yet. Each request you send shows its progress here.</p>'}`);
+    $("#f").onsubmit=async e=>{e.preventDefault();if(!await add("requests",{id:uid(),biz:b.id,...vals(e.target),stage:CLOUD?"review":"open"})){$("#msg").innerHTML=FAIL;return}
+      redraw();$("#msg").innerHTML=ok(CLOUD?`Sent to our team. You can follow it under Your projects.${isPublic(b)?"":" Your shop needs to be approved too."}`:'Posted. <a href="board.html">See it on the community board</a>')};
+    wireProjects(p,redraw);
   },
   results(b,p,redraw){
     p.innerHTML=resultsHtml(b);
@@ -337,7 +336,7 @@ function helperForm(role,v={}){
   ${st?`<div class="two">${fld("ss","school","School",'required maxlength="80"',v.school)}${sel("sg","grade","Year",["Middle school","9th grade","10th grade","11th grade","12th grade","College"],v.grade||"9th grade")}</div>`:""}
   ${checks("skills",st?"What can you do, or want to learn?":"How would you like to help?",SKILLS,v.skills)}
   ${fld("sf","free","When are you usually free?",'maxlength="80" placeholder="Weekends, or after 4 pm"',v.free)}
-  <p class="hint">When you offer to help, owners see your first name, your skills and your note.${st?" Your school and year stay in your space.":""}</p>
+  <p class="hint">When you offer to help, the owner and our team see your first name, your skills and your note.${st?" Your school and year stay in your space.":""}</p>
   <div><button class="btn">${edit?"Save changes":"Sign up"}</button></div><div id="smsg"></div></form>`;
 }
 function wireHelper(role,done){
@@ -357,9 +356,8 @@ function helperPage(role){
     const me=mine.me[role],helps=sentHelps().filter(h=>String(h.role).toLowerCase()===role),hrs=mine.hours||[],tot=+hrs.reduce((a,x)=>a+ +x.hrs,0).toFixed(2);
     const fit=publicReqs().filter(r=>!isMine(r.biz)&&!myHelp(r.id)&&me.skills.includes(r.skill));
     const today=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
-    const status=(h,r)=>h.status==="accepted"?'<span class="tag yes">The owner said yes</span>':h.status==="declined"?'<span class="tag">Not this time</span>':r.done?'<span class="tag">Finished</span>':'<span class="tag">Waiting to hear back</span>';
     m.innerHTML=`<div class="wrap page-head"><h1>Hi, ${esc(me.name)}</h1><p>Your ${role} space. You picked ${esc(me.skills.join(", ").toLowerCase())}.</p><div class="btns" style="margin-top:20px"><button class="btn line sm" id="edit">Edit my details</button></div><div id="editbox" class="formwrap" style="margin-top:24px"></div></div>
-    <section class="wrap" style="padding-bottom:72px"><h2 style="margin-bottom:20px">Projects you've offered to help with</h2>${helps.map(h=>{const r=all("requests").find(r=>r.id===h.req);if(!r)return"";const b=biz(r.biz);return `<div class="entry"><h3>${esc(r.title)}</h3><p style="margin:4px 0 10px"><a href="business.html?id=${esc(b.id)}">${esc(b.name)}</a></p>${status(h,r)}${h.reply?`<p style="margin-top:10px">${esc(b.owner)} wrote: “${esc(h.reply)}”</p>`:""}</div>`}).join("")||'<p class="muted">None yet. Choose “I can help” on any request to get started.</p>'}</section>
+    <section class="wrap" style="padding-bottom:72px"><h2 style="margin-bottom:20px">Projects you've offered to help with</h2>${helps.map(h=>helperProject(h,role)).join("")||'<p class="muted">None yet. Choose “I can help” on any request to get started.</p>'}</section>
     <section class="wrap" style="padding-bottom:72px"><div class="head-row"><h2>Good fits for you</h2><a href="board.html">See the whole board</a></div><div>${fit.map(reqRow).join("")||'<p class="empty">Nothing new matches your skills right now. The whole board may have something else you\'d enjoy.</p>'}</div></section>
     ${st?`<section class="wrap cols" style="padding-bottom:92px"><div><h2 style="margin-bottom:20px">Your hours</h2>${hrs.length?`<p class="big" style="margin-bottom:16px">${plural(tot,"hour")} logged</p><div class="tablewrap"><table><thead><tr><th>Date</th><th>Business</th><th>What you did</th><th class="n">Hours</th></tr></thead><tbody>${hrs.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(biz(x.biz)?.name||"")}</td><td>${esc(x.what)}</td><td class="n">${esc(x.hrs)}</td></tr>`).join("")}</tbody></table></div><button class="btn line sm noprint" style="margin-top:20px" onclick="print()">Print my log</button>`:'<p class="muted">Nothing logged yet. Add your first session and your total will show here.</p>'}<p class="hint" style="margin-top:20px">This is your own record. It isn't official volunteer credit, so check with your school.</p></div>
     <form id="hform" class="panel noprint"><h3>Add a session</h3>${sel("hb","biz","Business",all("businesses").filter(isPublic).map(b=>[b.id,b.name]))}<div class="two keep">${fld("hd","date","Date",'type="date" required',today)}${fld("hh","hrs","Hours",'type="number" min="0.25" max="24" step="0.25" required')}</div>${fld("hw","what","What did you do?",'required maxlength="140"')}<div><button class="btn">Add to log</button></div><div id="hmsg"></div></form></section>`:`<section class="wrap" style="padding-bottom:92px"><h2 style="margin-bottom:16px">Other ways to help</h2><p>Leave a comment for <a href="businesses.html">a business you like</a>, or visit during <a href="offers.html">a quiet-hour offer</a> and check in.</p></section>`}`;

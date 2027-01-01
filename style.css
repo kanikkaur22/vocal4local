@@ -202,6 +202,13 @@ main{flex:1 0 auto;width:100%}
 .tag.yes{background:#DCE8D5;color:#2C4B2F}
 .post p{font-size:1rem}
 .post img{border-radius:8px;width:100%;aspect-ratio:4/3;object-fit:cover}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.track{list-style:none;margin:14px 0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.track li{position:relative;border-top:6px solid var(--line);padding-top:7px;font-size:.84rem;line-height:1.25;color:var(--soft)}
+.track .past{border-color:var(--green)}
+.track .now{border-color:var(--gold);color:var(--navy);font-weight:600}
+.offered:not(:empty),.entry>.comment{margin-top:14px}
+.steps.five{grid-template-columns:repeat(5,1fr);gap:28px}.steps.five h3{margin-bottom:6px}
 @media(max-width:1220px){
   .btn.menu{display:block}
   .top .wrap{flex-wrap:wrap;padding-block:12px}
@@ -211,12 +218,14 @@ main{flex:1 0 auto;width:100%}
   .top nav a.btn{margin-top:14px;text-align:center}
 }
 @media(max-width:960px){
+  .steps.five{grid-template-columns:1fr 1fr}
   .offers,.cols,.learn{grid-template-columns:1fr}
   .grid3{grid-template-columns:1fr 1fr}
   .who-row{grid-template-columns:1fr auto}.who-row p{grid-column:1/-1;grid-row:2}
   .hero-copy{grid-template-columns:1fr}
 }
 @media(max-width:680px){
+  .steps.five{grid-template-columns:1fr}.track li{font-size:.75rem}
   body{font-size:16px}
   .grid3,.posts,.steps,.two,.profile{grid-template-columns:1fr}
   .two.keep{grid-template-columns:1fr 1fr}

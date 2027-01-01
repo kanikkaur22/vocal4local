@@ -8,7 +8,7 @@ Go to https://supabase.com, sign up, and create a new project. Pick the region c
 ## 2. Create the tables
 In your project, open **SQL Editor** and start a new query. Copy everything in `database/setup.sql`, paste it in, and press **Run**. Run it only once.
 
-Then do the same with `database/2-review.sql`, which adds the review step for new shops.
+Then do the same with `database/2-review.sql`, which adds the review step for new shops. Last, do `database/3-workflow.sql`, which adds the project steps: request, team review, match, complete, feedback.
 
 ## 3. Decide about confirmation emails
 Supabase's built-in email only reaches people on your own Supabase team, and only 2 emails an hour. Until you connect an email service, new users would never get their confirmation link.

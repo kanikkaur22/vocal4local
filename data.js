@@ -67,7 +67,7 @@ const SEED = {
     ["o2",0,"Walked by"],["o2",1,"Photos"],["o2",1,"The offer"],["o2",0,"The offer"],["o2",1,"Photos"],
     ["o3",1,"A friend"],["o3",1,"Flyer"],["o3",0,"Walked by"]
   ].map(c=>({offer:c[0],isNew:!!c[1],source:c[2]})),
-  posts:[], helps:[], reflections:[], hours:[]
+  posts:[], feedback:[], helps:[], reflections:[], hours:[]
 };
 const CATS=["Food & drink","Shops","Services","Repair","Makers"];
 const SKILLS=["Photography","Social media","Design","Writing","Finance","Strategy","In person"];

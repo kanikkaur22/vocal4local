@@ -79,7 +79,7 @@ async function connect(){
   sb.auth.onAuthStateChange(ev=>{if(ev==="PASSWORD_RECOVERY")recovering=true});
   user=(await sb.auth.getSession()).data.session?.user||null;
   const get=async(t,order="created_at")=>{let q=sb.from(t).select("*");if(order)q=q.order(order,{ascending:false});const{data,error}=await q;if(error)throw error;return data};
-  const open=["businesses","posts","offers","requests","comments"],own=user?["helps","checkins","reflections","hours"]:[];
+  const open=["businesses","posts","offers","requests","comments"],own=user?["feedback","helps","checkins","reflections","hours"]:[];
   const [rows,profiles,counts]=await Promise.all([Promise.all([...open,...own].map(t=>get(t))),user?get("profiles",null):[],sb.rpc("help_counts")]);
   [...open,...own].forEach((t,i)=>db[t]=rows[i]);
   db.businesses.forEach(b=>{b.posts=[];b.products=(Array.isArray(b.products)?b.products:[]).filter(Array.isArray).map(p=>[0,1,2].map(i=>String(p[i]??"")))});
